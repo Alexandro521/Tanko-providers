@@ -1,0 +1,19 @@
+{
+    "name": "Tanko providers",
+    "version": "1.0.0",
+    "providers": [
+        {
+            "name": "mangadex",
+            "version": "1.0.0",
+            "languages": ["multi"],
+            "status": "active",
+            "need_browser": false,
+            "site": "https://mangadex.org/",
+            "path": "dist/mangadex.js",
+            "author": {
+                "name": "Alexandro Mendez",
+                "github": "Alexandro521"
+            }
+        }
+    ]
+}

@@ -1,0 +1,35 @@
+{
+    "compilerOptions": {
+        "target": "esnext",
+        "module": "NodeNext",
+        "moduleResolution": "NodeNext",
+        "rootDir": "./src",
+        "outDir": "./dist",
+        "strict": true,
+        "esModuleInterop": true,
+        "skipLibCheck": true,
+        "forceConsistentCasingInFileNames": true,
+        "removeComments": true,
+        "sourceMap": false,
+        "declaration": false,
+        "verbatimModuleSyntax": true,
+        "noUnusedParameters": true,
+        "rewriteRelativeImportExtensions": true,
+        "allowImportingTsExtensions": true,
+        "allowJs": true,
+        "diagnostics": true,
+        "disableSizeLimit": true,
+        "strictFunctionTypes": true,
+        "strictNullChecks": true,
+        "strictBuiltinIteratorReturn": true,
+        "strictBindCallApply": true,
+        "pretty": true,
+        "types": ["bun", "node"]
+    },
+    "include": [
+        "src/**/*"
+    ],
+    "exclude": [
+        "node_modules/",
+    ]
+}
