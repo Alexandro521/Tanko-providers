@@ -1,0 +1,113 @@
+export default function init(libSrc) {
+    const Axios = libSrc.axios;
+    const cheerio = libSrc.cheerio;
+    const { sortChapterList, extractChapterNumber, getUserAgent } = libSrc.utils;
+    class LeerCapitulo {
+        customHeaders;
+        axios = new Axios({ baseURL: "https://www.leercapitulo.co", method: 'GET' });
+        name = "leercapitulo";
+        baseUrl = "https://www.leercapitulo.co";
+        constructor() {
+            this.customHeaders = new Headers();
+        }
+        async getLastMangas() {
+            const mangaList = [];
+            const req = await fetch(this.baseUrl);
+            if (!req.ok)
+                throw new Error(`Error at provider.getLastMangas(): ${req.statusText} http status code: ${req.status}`);
+            const $ = cheerio.load(await req.text());
+            $('main#contenido.py-4 div.container div.row.g-4 div.col-12.col-lg-9 div.row.g-3 > div.col-12').each((_, node) => {
+                const root = $('article.lc-release', node);
+                const coverContainer = (root.find('a.lc-release-cover'));
+                const src = coverContainer.attr('href');
+                const cover = coverContainer.find('img').attr('src');
+                const title = root.find("div.lc-release-body a.lc-release-title").text();
+                mangaList.push({
+                    src,
+                    title,
+                    coverImage: cover,
+                });
+            });
+            return mangaList;
+        }
+        async getChapterList(mangaSrc) {
+            const res = await this.axios.get(mangaSrc);
+            const $ = cheerio.load(await res.data);
+            const chapters = [];
+            $('div#chapterList > a.lc-chapter-row').each((i, node) => {
+                const anchor = node.attribs['href'];
+                const title = $('span.n', node).text();
+                const chapter = extractChapterNumber(title);
+                chapters.push({
+                    number: chapter ?? i,
+                    translation_count: 1,
+                    translations: {
+                        "es-la": {
+                            lang: "es-la",
+                            title,
+                            id: anchor
+                        }
+                    }
+                });
+            });
+            return sortChapterList(chapters, 'desc');
+        }
+        async search(query) {
+            const res = await this.axios.get(`/search/?q=${query}`);
+            const data = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
+            const mangaList = data.map((e) => {
+                return {
+                    src: e.uri,
+                    title: e.name,
+                    coverImage: e.cover_uri,
+                };
+            });
+            return mangaList;
+        }
+        async getMangaInfo(mangaSrc) {
+            const res = await this.axios.get(mangaSrc);
+            const $ = cheerio.load(await res.data);
+            const root = $('div.container div.row.g-4 div.col-12.col-lg-9 article.lc-panel.p-3.p-md-4.mb-4 div.row.g-4');
+            const title = $(' div.col-7.col-md-9 h1.h3.mb-1', root).text();
+            const description = $('div.col-7.col-md-9 p.small.lc-muted.mb-2', root).text();
+            const coverImage = $('div.col-5.col-md-3 div.lc-cover-lg img', root).attr('src');
+            return {
+                title,
+                description,
+                coverImage,
+                src: mangaSrc
+            };
+        }
+        async getChapterPages(chapterSrc) {
+            const html = await this.axios.get(chapterSrc);
+            const $ = cheerio.load(html.data);
+            const pages = [];
+            $('main.lc-pages#lcPages > img').each((index, imgNode) => {
+                const pageIndex = imgNode.attribs['data-index'];
+                pages.push({
+                    page_index: pageIndex || index.toString(),
+                    src: imgNode.attribs['data-src']
+                });
+            });
+            return pages;
+        }
+        async getPopulars() {
+            const res = await this.axios.get('');
+            const $ = cheerio.load(res.data);
+            const Populars = [];
+            $('div.container div.lc-slider div.lc-slider-track > div.lc-slide').each((__, e) => {
+                const titleNode = $('a.lc-slide-name', e);
+                const src = titleNode.attr('href') ?? 'null';
+                const title = titleNode.text();
+                const coverImage = $('a.lc-slide-cover img', e).attr('src');
+                Populars.push({
+                    title,
+                    src,
+                    coverImage: coverImage
+                });
+            });
+            return Populars;
+        }
+    }
+    return new LeerCapitulo();
+}
