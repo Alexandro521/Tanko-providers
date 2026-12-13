@@ -38,4 +38,3 @@ These rules are temporary restrictions that will disappear in future versions.
 Create a new entry in `registry.json` and fill in the corresponding fields, using the other already-registered providers as an example.
 
 Run the tests to verify that your provider is functioning correctly. Also, ensure you have a clone of the main application repository so that you can link its `utils` module to run the tests. You will also need to set up an `.env` file; refer to `.env.example` for the variables that need to be defined.
-
