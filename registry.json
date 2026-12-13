@@ -3,6 +3,19 @@
     "version": "1.0.0",
     "providers": [
         {
+            "name": "mangapill",
+            "version": "1.0.0",
+            "languages": ["english"],
+            "status": "active",
+            "need_browser": false,
+            "site": "https://mangapill.com/",
+            "path": "dist/mangapill.js",
+            "author": {
+                "name": "Alexandro Mendez",
+                "github": "Alexandro521"
+            }
+        },
+                {
             "name": "mangadex",
             "version": "1.0.0",
             "languages": ["multi"],
@@ -10,6 +23,32 @@
             "need_browser": false,
             "site": "https://mangadex.org/",
             "path": "dist/mangadex.js",
+            "author": {
+                "name": "Alexandro Mendez",
+                "github": "Alexandro521"
+            }
+        },
+                {
+            "name": "katana",
+            "version": "1.0.0",
+            "languages": ["english"],
+            "status": "active",
+            "need_browser": false,
+            "site": "https://mangakatana.com/",
+            "path": "dist/katana.js",
+            "author": {
+                "name": "Alexandro Mendez",
+                "github": "Alexandro521"
+            }
+        },
+                {
+            "name": "leercapitulo",
+            "version": "1.0.0",
+            "languages": ["spanish"],
+            "status": "active",
+            "need_browser": false,
+            "site": "https://www.leercapitulo.co/",
+            "path": "dist/leercapitulo.js",
             "author": {
                 "name": "Alexandro Mendez",
                 "github": "Alexandro521"
