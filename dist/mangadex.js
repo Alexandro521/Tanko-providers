@@ -1,120 +1,170 @@
-export default function init(libSrc) {
-    const Axios = libSrc.axios;
-    const cheerio = libSrc.cheerio;
-    const { extractChapterNumber, getUserAgent } = libSrc.utils;
-    class MangaPill {
+var MangaOrderEnum;
+(function (MangaOrderEnum) {
+    MangaOrderEnum["asc"] = "asc";
+    MangaOrderEnum["desc"] = "desc";
+})(MangaOrderEnum || (MangaOrderEnum = {}));
+export default function init(lib) {
+    const Axios = lib.axios;
+    const { extractChapterNumber, sortChapterList } = lib.utils;
+    class MangaDex {
         customHeaders;
-        name = 'mangapill';
+        name = "mangadex";
         axios;
+        chapterOrder;
         constructor() {
-            const headers = new Headers();
-            headers.set('Host', 'mangapill.com');
-            headers.set('Accept-Encoding', 'gzip, deflate, br, zstd');
-            headers.set('Accept', 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8');
-            headers.set('Referer', 'https://mangapill.com/');
-            headers.set('User-Agent', getUserAgent());
-            this.customHeaders = headers;
-            this.axios = new Axios({
-                baseURL: 'https://mangapill.com/',
-                headers: Object.fromEntries(headers.entries())
+            this.axios = new Axios({ baseURL: 'https://api.mangadex.org/' });
+            this.customHeaders = new Headers();
+            this.chapterOrder = this.serializeOrderObject({
+                chapter: MangaOrderEnum.desc,
             });
         }
         async search(query) {
-            const res = await this.axios.get(`/quick-search?q=${query}`);
-            const results = new Array();
-            const $ = cheerio.load(res.data);
-            $('div.grid a').each((_, anchor) => {
-                const mangaSrc = anchor.attribs['href'];
-                const title = $(anchor).find('div.ml-3 div.flex div.font-black').text();
-                const coverSrc = ($(anchor).find('img.object-cover').attr())?.['src'];
-                results.push({
-                    src: mangaSrc,
-                    title: title,
-                    coverImage: coverSrc
-                });
+            const res = await this.axios.get(`/manga`, {
+                params: {
+                    "title": query,
+                }
             });
-            return results;
+            const data = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
+            return data.data.map((e) => {
+                return {
+                    title: e.attributes.title.en ?? Object.values(e.attributes.title)[0],
+                    description: e.attributes.description.en ?? Object.values(e.attributes.description)[0],
+                    src: e.id,
+                };
+            });
+        }
+        async getChapterList(mangaSrc, chapterRequestSize = 300, chapterReqLimit = 9999) {
+            let chapterOffset = 0;
+            let chapterAc = 0;
+            const languageMap = new Map();
+            while (true) {
+                const res = await this.axios.get(`/manga/${mangaSrc}/feed`, {
+                    params: {
+                        'limit': chapterRequestSize,
+                        'offset': chapterOffset,
+                        'includeExternalUrl': 0,
+                        'includeEmptyPages': 0,
+                        'includeFuturePublishAt': 0,
+                        ...this.chapterOrder
+                    }
+                });
+                const data = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
+                const chapterLimit = Math.min(data.total, chapterReqLimit);
+                if ((chapterAc + data.data.length) <= chapterLimit) {
+                    chapterOffset += Math.min(chapterRequestSize, chapterLimit - chapterAc);
+                    chapterAc += res.data.length;
+                    for (const chapterData of data.data) {
+                        const title = `Chapter ${chapterData.attributes.chapter}` + `${chapterData.attributes.title != null ? ': ' + chapterData.attributes.title : ''}`;
+                        const chapterLang = chapterData.attributes.translatedLanguage;
+                        const chapterNumber = chapterData.attributes.chapter || extractChapterNumber(title)?.toString() || '';
+                        if (languageMap.has(chapterNumber)) {
+                            const chapter = languageMap.get(chapterNumber);
+                            chapter.translation_count++;
+                            chapter.translations[chapterLang] = {
+                                title,
+                                lang: chapterLang,
+                                id: chapterData.id
+                            };
+                            languageMap.set(chapterNumber, chapter);
+                        }
+                        else {
+                            languageMap.set(chapterNumber, {
+                                translation_count: 1,
+                                number: Number(chapterData.attributes.chapter),
+                                translations: {
+                                    [chapterLang]: {
+                                        id: chapterData.id,
+                                        lang: chapterLang,
+                                        title: title,
+                                    }
+                                }
+                            });
+                        }
+                    }
+                }
+                else {
+                    break;
+                }
+            }
+            const chapterList = sortChapterList(languageMap.values().toArray());
+            languageMap.clear();
+            return chapterList;
         }
         async getMangaInfo(mangaSrc) {
-            const res = await this.axios.get(mangaSrc);
-            const $ = cheerio.load(res.data);
+            const res = await this.axios.get(`/manga/${mangaSrc}`);
+            const data = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
             return {
-                src: mangaSrc,
-                title: $('div h1').text(),
-                coverImage: ($('div.container div.text-transparent img.lazy.object-cover').attr())?.['data-src'],
-                description: ($('div.container div.flex div.flex.flex-col div.mb-3 p.text-sm')).text(),
+                title: Object.values(data.data.attributes.title)[0] ?? 'No title',
+                src: data.data.id,
+                description: Object.values(data.data.attributes.description)[0] ?? 'No title',
+                lastUploadChapterSrc: data.data.attributes.latestUploadedChapter,
+                anilistId: data.data.attributes.links.al,
             };
         }
-        async getChapterList(mangaSrc) {
-            const res = await this.axios.get(mangaSrc);
-            const $ = cheerio.load(res.data);
-            const chapters = new Array();
-            $('div#chapters div a').each((index, anchor) => {
-                const title = (anchor.attribs['title'] || 'untitled');
-                const chapterLang = {
-                    id: anchor.attribs['href'],
-                    title: title.trimStart(),
-                    lang: 'en',
-                };
-                chapters.push({
-                    number: extractChapterNumber(title) || index + 1,
-                    translation_count: 1,
-                    translations: {
-                        en: chapterLang
-                    },
-                });
-            });
-            return chapters;
-        }
         async getChapterPages(chapterSrc) {
-            const res = await this.axios.get(chapterSrc);
-            const $ = cheerio.load(res.data);
-            const pages = new Array();
-            $('img[loading=lazy]').each((index, picture) => {
-                const src = picture.attribs['data-src'] || 'https://i.imgur.com/vwceyg5.jpeg';
-                pages.push({
-                    page_index: index.toString(),
-                    src: src
-                });
+            const res = await this.axios.get(`/at-home/server/${chapterSrc}`);
+            const data = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
+            const { baseUrl, chapter } = data;
+            const pages = chapter.data.map((e, i) => {
+                return {
+                    page_index: i.toString(),
+                    src: `${baseUrl}/data/${chapter.hash}/${e}`
+                };
             });
             return pages;
         }
-        async getPopulars() {
-            const doc = await this.axios.get('/');
-            const $ = cheerio.load(doc.data);
-            const results = new Array();
-            $('div.container.py-4').last().find('div.grid > div').each((_, root) => {
-                const src = $(root).find('a').attr('href');
-                const coverImage = $(root).find('a img').attr('data-src');
-                const title = $(root).find('div a div').text().trim();
-                results.push({
-                    src,
-                    title,
-                    coverImage,
-                });
+        serializeOrderObject(order) {
+            const finalOrderQuery = {};
+            for (const [key, value] of Object.entries(order)) {
+                finalOrderQuery[`order[${key}]`] = value;
+            }
+            return finalOrderQuery;
+        }
+        async _mangaGet(props) {
+            const orderQuery = this.serializeOrderObject(props.order);
+            const res = await this.axios.get(`/manga`, {
+                params: {
+                    'limit': props.maxGet,
+                    'offset': 0,
+                    ...orderQuery
+                }
             });
-            return results;
+            const data = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
+            const mangaList = data.data.map((e) => {
+                return {
+                    title: Object.values(e.attributes.title)?.[0] ?? 'no title',
+                    src: e.id,
+                    anilistId: e.attributes.links.al,
+                    description: Object.values(e.attributes.description)?.[0] ?? 'no description',
+                    lastUploadChapterSrc: e.attributes.latestUploadedChapter
+                };
+            });
+            return mangaList;
+        }
+        async getPopulars() {
+            const order = {
+                followedCount: MangaOrderEnum.desc,
+                relevance: MangaOrderEnum.desc
+            };
+            return await this._mangaGet({
+                order,
+                chapterRequestStepSize: 1,
+                maxChapterRequest: 1,
+                maxGet: 60
+            });
         }
         async getLastMangas() {
-            const res = await this.axios.get('/chapters');
-            const $ = cheerio.load(res.data);
-            const results = new Array();
-            $('img.lazy[data-src]').each((_, root) => {
-                const div = root.parent?.parent?.parent;
-                const anchor = $(div).find('div.px-1 a.text-secondary');
-                const src = (anchor.attr())?.['href'];
-                const coverImage = root.attribs?.['data-src'];
-                const title = $(div).find('div.px-1 a.leading-tight.text-secondary div.font-bold').text().trim();
-                const description = $(div).find('div.px-1 a div.leading-tight').text();
-                results.push({
-                    src,
-                    title,
-                    description,
-                    coverImage,
-                });
+            const order = {
+                latestUploadedChapter: MangaOrderEnum.desc,
+                updatedAt: MangaOrderEnum.desc,
+            };
+            return await this._mangaGet({
+                order,
+                chapterRequestStepSize: 10,
+                maxChapterRequest: 10,
+                maxGet: 60
             });
-            return results;
         }
     }
-    return new MangaPill();
+    return new MangaDex();
 }
