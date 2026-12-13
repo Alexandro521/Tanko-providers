@@ -1,132 +1,210 @@
-import type { Lib } from "./types.d.ts"
-import type { MangaProvider, MangaInfo, Chapter, ChapterLanguage, ChapterPage, ServerName } from "./lib/types.d.ts"
-import type { SelectorType } from "cheerio"
-import type { Axios } from "axios"
+import type {
+    MangaProvider,
+    Chapter,
+    ChapterPage,
+    Translations,
+    ServerName,
+    MangaInfo,
+} from "./lib/types.d.ts";
+import type { Axios } from "axios";
+import type { ChapterListMangadex } from "./lib/mangadex/get_chapters.ts";
+import type { MangadexMangaInfo, SearchResultMangadex } from "./lib/mangadex/search.d.ts";
+import type { Puzzle } from "./lib/mangadex/get_pages.ts";
+import type { Lib } from "./types.js"
 
-export default function init(libSrc: Lib): MangaProvider {
-    const Axios = libSrc.axios
-    const cheerio = libSrc.cheerio
-    const { extractChapterNumber, getUserAgent} = libSrc.utils
+enum MangaOrderEnum {
+    asc = 'asc',
+    desc = 'desc'
+}
+interface ChapterOrderOptions {
+    createdAt?: MangaOrderEnum,
+    updatedAt?: MangaOrderEnum,
+    publishAt?: MangaOrderEnum,
+    readableAt?: MangaOrderEnum,
+    volume?: MangaOrderEnum,
+    chapter?: MangaOrderEnum,
+}
+interface MangaOrderOptions {
+    title?: MangaOrderEnum,
+    year?: MangaOrderEnum,
+    createdAt?: MangaOrderEnum,
+    updatedAt?: MangaOrderEnum,
+    latestUploadedChapter?: MangaOrderEnum,
+    followedCount?: MangaOrderEnum,
+    relevance?: MangaOrderEnum
+}
+interface GetProps {
+    order: MangaOrderOptions | ChapterOrderOptions,
+    maxGet: number,
+    chapterRequestStepSize: number,
+    maxChapterRequest: number
+}
 
-    class MangaPill implements MangaProvider {
+
+export default function init(lib: Lib): MangaProvider {
+    const Axios = lib.axios 
+    const { extractChapterNumber, sortChapterList} = lib.utils
+    class MangaDex implements MangaProvider {
         readonly customHeaders!: Headers;
-        public name: ServerName = 'mangapill';
+        public name: ServerName = "mangadex"
         private axios!: Axios
+        private chapterOrder: Object;
         constructor() {
-            const headers = new Headers()
-            headers.set('Host', 'mangapill.com')
-            headers.set('Accept-Encoding', 'gzip, deflate, br, zstd')
-            headers.set('Accept', 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8')
-            headers.set('Referer', 'https://mangapill.com/')
-            headers.set('User-Agent', getUserAgent())
-            this.customHeaders = headers
-            this.axios = new Axios({
-                baseURL: 'https://mangapill.com/',
-                headers: Object.fromEntries(headers.entries())
+            this.axios = new Axios({baseURL: 'https://api.mangadex.org/'});
+            this.customHeaders = new Headers()
+            this.chapterOrder = this.serializeOrderObject({
+                chapter: MangaOrderEnum.desc,
             })
         }
         async search(query: string): Promise<MangaInfo[]> {
-            const res = await this.axios.get(`/quick-search?q=${query}`)
-            const results: MangaInfo[] = new Array()
-            const $ = cheerio.load(res.data)
-            $('div.grid a').each((_, anchor) => {
-                const mangaSrc = anchor.attribs['href']
-                const title = $(anchor).find('div.ml-3 div.flex div.font-black').text()
-                const coverSrc = ($(anchor).find('img.object-cover').attr())?.['src'] as string | undefined
-                results.push({
-                    src: mangaSrc,
-                    title: title,
-                    coverImage: coverSrc
-                })
+            const res = await this.axios.get(`/manga`, {
+                params: {
+                    "title": query,
+                }
             })
-            return results
+            const data: SearchResultMangadex = typeof res.data === 'string' ? JSON.parse(res.data) : res.data
+            return data.data.map((e): MangaInfo => {
+                return {
+                    title: e.attributes.title.en ?? Object.values(e.attributes.title)[0],
+                    description: e.attributes.description.en ?? Object.values(e.attributes.description)[0],
+                    src: e.id,
+                }
+            })
+        }
+        async getChapterList(mangaSrc: string, chapterRequestSize = 300, chapterReqLimit = 9999): Promise<Chapter[]> {
+            let chapterOffset = 0
+            let chapterAc = 0;
+            const languageMap = new Map<string, Chapter>()
+
+            while (true) {
+                const res = await this.axios.get(`/manga/${mangaSrc}/feed`, { 
+                    params: {
+                    'limit': chapterRequestSize,
+                    'offset': chapterOffset,
+                    'includeExternalUrl': 0,
+                    'includeEmptyPages': 0,
+                    'includeFuturePublishAt': 0,
+                    ...this.chapterOrder}
+                });
+                const data: ChapterListMangadex = typeof res.data === 'string' ? JSON.parse(res.data) : res.data
+                const chapterLimit = Math.min(data.total, chapterReqLimit)
+                if ((chapterAc + data.data.length) <= chapterLimit) {
+                    chapterOffset += Math.min(chapterRequestSize, chapterLimit - chapterAc);
+                    chapterAc += res.data.length
+
+                    for (const chapterData of data.data) {
+                        const title = `Chapter ${chapterData.attributes.chapter}` + `${chapterData.attributes.title != null ? ': ' + chapterData.attributes.title : ''}`
+                        const chapterLang = chapterData.attributes.translatedLanguage as Translations
+                        const chapterNumber = chapterData.attributes.chapter || extractChapterNumber(title)?.toString() || ''
+
+                        if (languageMap.has(chapterNumber)) {
+                            const chapter = languageMap.get(chapterNumber)!;
+                            chapter.translation_count++
+                            chapter.translations[chapterLang] = {
+                                title,
+                                lang: chapterLang,
+                                id: chapterData.id
+                            }
+                            languageMap.set(chapterNumber, chapter)
+                        }else {
+                            languageMap.set(chapterNumber, {
+                                translation_count: 1,
+                                number: Number(chapterData.attributes.chapter),
+                                translations: {
+                                    [chapterLang]: {
+                                        id: chapterData.id,
+                                        lang: chapterLang,
+                                        title: title,
+                                    }
+                                }
+                            })
+                        }
+                    }
+
+                } else {
+                    break;
+                }
+            }
+            const chapterList = sortChapterList((<Chapter[]>languageMap.values().toArray()))
+            languageMap.clear()
+            return chapterList
         }
         async getMangaInfo(mangaSrc: string): Promise<MangaInfo> {
-            const res = await this.axios.get(mangaSrc)
-            const $ = cheerio.load(res.data)
+            const res = await this.axios.get(`/manga/${mangaSrc}`)
+            const data: MangadexMangaInfo = typeof res.data === 'string' ? JSON.parse(res.data) : res.data
             return {
-                src: mangaSrc,
-                title: $('div h1').text(),
-                coverImage: ($('div.container div.text-transparent img.lazy.object-cover').attr())?.['data-src'],
-                description: ($('div.container div.flex div.flex.flex-col div.mb-3 p.text-sm')).text(),
+                title: Object.values(data.data.attributes.title)[0] ?? 'No title',
+                src: data.data.id,
+                description: Object.values(data.data.attributes.description)[0] ?? 'No title',
+                lastUploadChapterSrc: data.data.attributes.latestUploadedChapter,
+                anilistId: data.data.attributes.links.al,
             }
         }
-        async getChapterList(mangaSrc: string): Promise<Chapter[]> {
-            const res = await this.axios.get(mangaSrc)
-            const $ = cheerio.load(res.data)
-            const chapters: Chapter[] = new Array()
-            $('div#chapters div a').each((index, anchor) => {
-                const title = (anchor.attribs['title'] || 'untitled')
-                const chapterLang: ChapterLanguage = {
-                    id: anchor.attribs['href'],
-                    title: title.trimStart(),
-                    lang: 'en',
-                }
-                chapters.push({
-                    number: extractChapterNumber(title) || index + 1,
-                    translation_count: 1,
-                    translations: {
-                        en: chapterLang
-                    },
-                })
-            })
-            return chapters
-        }
         async getChapterPages(chapterSrc: string): Promise<ChapterPage[]> {
-            const res = await this.axios.get(chapterSrc)
-            const $ = cheerio.load(res.data)
-            const pages: ChapterPage[] = new Array()
-
-            $('img[loading=lazy]').each((index, picture) => {
-                const src = picture.attribs['data-src'] || 'https://i.imgur.com/vwceyg5.jpeg'
-                pages.push({
-                    page_index: index.toString(),
-                    src: src
-                })
+            const res = await this.axios.get(`/at-home/server/${chapterSrc}`)
+            const data: Puzzle = typeof res.data === 'string' ? JSON.parse(res.data) : res.data
+            const { baseUrl, chapter } = data
+            const pages = chapter.data.map((e, i): ChapterPage => {
+                return {
+                    page_index: i.toString(),
+                    src: `${baseUrl}/data/${chapter.hash}/${e}`
+                }
             })
             return pages
         }
-        async getPopulars(): Promise<MangaInfo[]> {
-            const doc = await this.axios.get('/')
-            const $ = cheerio.load(doc.data)
-            const results: MangaInfo[] = new Array()
-            $('div.container.py-4').last().find('div.grid > div').each((_, root) => {
-                const src = $(root).find('a').attr('href')!
-                const coverImage = $(root).find('a img').attr('data-src')!
-                const title = $(root).find('div a div').text().trim()
-                results.push(
-                    {
-                        src,
-                        title,
-                        coverImage,
-                    }
-                )
+        private serializeOrderObject(order: MangaOrderOptions | ChapterOrderOptions) {
+            const finalOrderQuery: { [key: string]: MangaOrderEnum } = {};
+            // { "order[rating]": "desc", "order[followedCount]": "desc" }
+            for (const [key, value] of Object.entries(order)) {
+                finalOrderQuery[`order[${key}]`] = value;
+            }
+            return finalOrderQuery
+        }
+        private async _mangaGet(props: GetProps): Promise<MangaInfo[]> {
+            const orderQuery = this.serializeOrderObject(props.order)
+            const res = await this.axios.get(`/manga`, {
+                params: {
+                    'limit': props.maxGet,
+                    'offset': 0,
+                    ...orderQuery
+                }
             })
-            return results
+            const data: SearchResultMangadex = typeof res.data === 'string' ? JSON.parse(res.data) : res.data
+            const mangaList = data.data.map((e): MangaInfo => {
+                return {
+                    title: Object.values(e.attributes.title)?.[0] ?? 'no title',
+                    src: e.id,
+                    anilistId: e.attributes.links.al,
+                    description: Object.values(e.attributes.description)?.[0] ?? 'no description',
+                    lastUploadChapterSrc: e.attributes.latestUploadedChapter
+                }
+            })
+            return mangaList
+        }
+        async getPopulars(): Promise<MangaInfo[]> {
+            const order: MangaOrderOptions = {
+                followedCount: MangaOrderEnum.desc,
+                relevance: MangaOrderEnum.desc
+            }
+            return await this._mangaGet({
+                order,
+                chapterRequestStepSize: 1,
+                maxChapterRequest: 1,
+                maxGet: 60
+            })
         }
         async getLastMangas(): Promise<MangaInfo[]> {
-            const res = await this.axios.get('/chapters')
-            const $ = cheerio.load(res.data)
-            const results: MangaInfo[] = new Array()
-            $('img.lazy[data-src]').each((_, root) => {
-                const div = root.parent?.parent?.parent as unknown as SelectorType
-                const anchor = $(div).find('div.px-1 a.text-secondary')
-                const src = (anchor.attr())?.['href'] as string
-                const coverImage = root.attribs?.['data-src']
-                const title = $(div).find('div.px-1 a.leading-tight.text-secondary div.font-bold').text().trim()
-                const description = $(div).find('div.px-1 a div.leading-tight').text()
-                results.push(
-                    {
-                        src,
-                        title,
-                        description,
-                        coverImage,
-                    }
-                )
+            const order: MangaOrderOptions = {
+                latestUploadedChapter: MangaOrderEnum.desc,
+                updatedAt: MangaOrderEnum.desc,
+            }
+            return await this._mangaGet({
+                order,
+                chapterRequestStepSize: 10,
+                maxChapterRequest: 10,
+                maxGet: 60
             })
-            return results
         }
-
     }
-    return new MangaPill()
+    return new MangaDex()
 }
