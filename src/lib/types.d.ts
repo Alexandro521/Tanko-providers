@@ -96,7 +96,7 @@ export interface MangaInfo {
 export declare class MangaProvider{
     constructor(context: Page)
     readonly public customHeaders: Headers
-    public name:ServerName
+    public name:string
     search(query: string ) : Promise<MangaInfo[]>
     getMangaInfo(mangaSrc: string): Promise<MangaInfo>
     getChapterList(mangaSrc:string): Promise<Chapter[]>
@@ -106,7 +106,7 @@ export declare class MangaProvider{
 }
 
 export interface ProviderConfInterface {
-    name: ServerName,
+    name: string,
     need_browser: boolean
 }
 
