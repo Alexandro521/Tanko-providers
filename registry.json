@@ -5,7 +5,9 @@
         {
             "name": "mangapill",
             "version": "1.0.0",
-            "languages": ["english"],
+            "languages": [
+                "english"
+            ],
             "status": "active",
             "need_browser": false,
             "site": "https://mangapill.com/",
@@ -15,10 +17,12 @@
                 "github": "Alexandro521"
             }
         },
-                {
+        {
             "name": "mangadex",
             "version": "1.0.0",
-            "languages": ["multi"],
+            "languages": [
+                "multi"
+            ],
             "status": "active",
             "need_browser": false,
             "site": "https://mangadex.org/",
@@ -28,10 +32,12 @@
                 "github": "Alexandro521"
             }
         },
-                {
+        {
             "name": "katana",
             "version": "1.0.0",
-            "languages": ["english"],
+            "languages": [
+                "english"
+            ],
             "status": "active",
             "need_browser": false,
             "site": "https://mangakatana.com/",
@@ -41,14 +47,31 @@
                 "github": "Alexandro521"
             }
         },
-                {
+        {
             "name": "leercapitulo",
             "version": "1.0.0",
-            "languages": ["spanish"],
+            "languages": [
+                "spanish"
+            ],
             "status": "active",
             "need_browser": false,
             "site": "https://www.leercapitulo.co/",
             "path": "dist/leercapitulo.js",
+            "author": {
+                "name": "Alexandro Mendez",
+                "github": "Alexandro521"
+            }
+        },
+        {
+            "name": "novelcool",
+            "version": "1.0.0",
+            "languages": [
+                "spanish"
+            ],
+            "status": "experimental",
+            "need_browser": false,
+            "site": "pennding",
+            "path": "dist/novelcool.js",
             "author": {
                 "name": "Alexandro Mendez",
                 "github": "Alexandro521"
