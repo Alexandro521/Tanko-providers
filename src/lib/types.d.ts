@@ -3,7 +3,7 @@ export interface ChapterPage  {
     page_index: string
 }
 
-type Translations =
+export type Translations =
   | "es"
   | "en"
   | "fr"
