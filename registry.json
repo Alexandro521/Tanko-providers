@@ -6,7 +6,7 @@
             "name": "mangapill",
             "version": "1.0.0",
             "languages": [
-                "english"
+                "en"
             ],
             "status": "active",
             "need_browser": false,
@@ -21,7 +21,7 @@
             "name": "mangadex",
             "version": "1.0.0",
             "languages": [
-                "multi"
+                "mu"
             ],
             "status": "active",
             "need_browser": false,
@@ -36,7 +36,7 @@
             "name": "katana",
             "version": "1.0.0",
             "languages": [
-                "english"
+                "en"
             ],
             "status": "active",
             "need_browser": false,
@@ -51,7 +51,7 @@
             "name": "leercapitulo",
             "version": "1.0.0",
             "languages": [
-                "spanish"
+                "es"
             ],
             "status": "active",
             "need_browser": false,
@@ -64,9 +64,9 @@
         },
         {
             "name": "novelcool",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "languages": [
-                "spanish"
+                "es", "en","fr","pt-br","ru","it","de"
             ],
             "status": "experimental",
             "need_browser": false,
