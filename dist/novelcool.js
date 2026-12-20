@@ -7,9 +7,7 @@ export default function init(libSrc) {
         customHeaders;
         axios;
         constructor() {
-            this.customHeaders = new Headers({
-                "User-Agent": getUserAgent()
-            });
+            this.customHeaders = new Headers({});
             this.axios = new Axios({
                 baseURL: 'https://es.novelcool.com/',
                 headers: Object.fromEntries(this.customHeaders.entries())
@@ -28,27 +26,70 @@ export default function init(libSrc) {
         async getChapterList(mangaSrc) {
             const response = await this.axios.get(`/novel/${mangaSrc}.html`);
             const $ = cheerio.load(response.data);
-            const chaptersList = [];
-            const chapters = $(' .chapter-item-list  .chp-inner-ls > .chp-item');
-            for (let i = 0; i < chapters.length; i++) {
-                const Element = chapters[i];
-                const chapterId = {
-                    ...$(Element).find('a').attr('href')?.match(/chapter\/(.+)$/)
-                }[1];
-                const chapterTitle = $(Element).find('.chapter-item-title .chapter-item-headtitle').text();
-                chaptersList.push({
-                    translation_count: 1,
-                    number: extractChapterNumber(chapterTitle) || i,
-                    translations: {
-                        es: {
-                            id: chapterId,
-                            lang: 'es',
-                            title: chapterTitle
+            const langIsoMap = {
+                "Portugues": "pt-br",
+                "English": "en",
+                "Español": "es",
+                "Français": "fr",
+                "русский": "ru",
+                "lingua italiana": "it",
+                "Deutsch": "de"
+            };
+            const avalibeTranslations = [];
+            $('.bookinfo-lang-list .bookinfo-lang-content > a').each((_, ele) => {
+                const languageStr = $('span', ele).text()?.trim() || 'none';
+                if (langIsoMap[languageStr] && langIsoMap[languageStr] !== 'es') {
+                    avalibeTranslations.push(langIsoMap[languageStr]);
+                }
+            });
+            const chapterMap = new Map();
+            const regex = new RegExp(/chapter\/(.+)$/);
+            const parseChapter = ($, lang) => {
+                $('.chapter-item-list .chp-inner-ls > .chp-item')
+                    .each((index, element) => {
+                    const chapterUrl = $('a', element).attr('href');
+                    if (chapterUrl) {
+                        const chapterId = regex.exec(chapterUrl)?.[1];
+                        const chapterTitle = $('.chapter-item-title .chapter-item-headtitle', element).text().trim();
+                        const chapterNumber = extractChapterNumber(chapterTitle) || index;
+                        if (chapterMap.has(chapterNumber)) {
+                            const ch = chapterMap.get(chapterNumber);
+                            ch.translations[lang] = {
+                                id: chapterId,
+                                lang: lang,
+                                title: chapterTitle
+                            };
+                            ch.translation_count++;
+                            chapterMap.set(chapterNumber, ch);
+                        }
+                        else {
+                            chapterMap.set(chapterNumber, {
+                                translation_count: 1,
+                                number: chapterNumber,
+                                translations: {
+                                    [lang]: {
+                                        id: chapterId,
+                                        lang: lang,
+                                        title: chapterTitle
+                                    }
+                                }
+                            });
                         }
                     }
                 });
+            };
+            parseChapter($, 'es');
+            for (const lang of avalibeTranslations) {
+                const langprefix = lang === 'pt-br' ? 'br' : lang;
+                const response = await this.axios.get(`/novel/${mangaSrc}.html`, {
+                    baseURL: `https://${langprefix}.novelcool.com/`
+                });
+                const $ = cheerio.load(response.data);
+                parseChapter($, lang);
             }
-            return sortChapterList(chaptersList);
+            const chapterList = chapterMap.values().toArray();
+            chapterMap.clear();
+            return sortChapterList(chapterList);
         }
         async getChapterPages(chapterSrc) {
             const response = await this.axios.get('/chapter/' + chapterSrc + '-10-1.html');
