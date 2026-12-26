@@ -6,7 +6,6 @@
         "rootDir": "./src",
         "outDir": "./dist",
         "strict": true,
-        "esModuleInterop": true,
         "skipLibCheck": true,
         "forceConsistentCasingInFileNames": true,
         "removeComments": true,
@@ -31,5 +30,6 @@
     ],
     "exclude": [
         "node_modules/",
+        "src/template.ts"
     ]
 }
