@@ -7,6 +7,7 @@ This repository is used to maintain and create manga providers for the main Tank
 | Name | Status | Language | Requires a browser | Official site
 | -- | --- | --- | --- | ---
 | `mangadex` | Good | Multiple | No | [mangadex.org](https://mangadex.org/)
-| `leercapitulo` | Good | Spanish | No | [leercapitulo.co](https://www.leercapitulo.co/)
-| `katana` | Testing | English | No | [manga katana](https://mangakatana.com/)
-| `mangapill` | WIP | English | No | [mangapill.com](https://mangapill.com/)
+| `leercapitulo` | Good | Spanish | No | [www.leercapitulo.co](https://www.leercapitulo.co/)
+| `katana` | Good | English | No | [mangakatana.com](https://mangakatana.com/)
+| `mangapill` | Good | English | No | [mangapill.com](https://mangapill.com/)
+| `novelcool` | Issues | Multiple | No | [novelcool.com](https://novelcool.com/)
