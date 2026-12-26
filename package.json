@@ -3,6 +3,9 @@
   "module": "index.ts",
   "type": "module",
   "private": true,
+  "scripts": {
+    "build": "tsc && rm -rf ./dist/test"
+  },
   "devDependencies": {
     "@types/bun": "latest",
     "@types/cheerio": "^1.0.0",
