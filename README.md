@@ -11,4 +11,4 @@ This repository is used to maintain and create manga providers for the main Tank
 | `katana` | Good | English | No | [mangakatana.com](https://mangakatana.com/)
 | `mangapill` | Good | English | No | [mangapill.com](https://mangapill.com/)
 | `novelcool` | Issues | Multiple | No | [novelcool.com](https://novelcool.com/)
-| `weebcentral` | Testing | English | No | [weebcentral.com](https://weebcentral.com/)
+| `weebcentral` | Good | English | No | [weebcentral.com](https://weebcentral.com/)
