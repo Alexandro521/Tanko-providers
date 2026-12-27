@@ -76,6 +76,19 @@
                 "name": "Alexandro Mendez",
                 "github": "Alexandro521"
             }
+        },
+        {
+            "name": "weebcentral",
+            "version": "1.0.0",
+            "languages": ["en"],
+            "status": "test",
+            "need_browser": false,
+            "site": "https://weebcentral.com/",
+            "path": "dist/weebcentral.js",
+            "author": {
+                "name": "Alexandro Mendez",
+                "github": "Alexandro521"
+            }
         }
     ]
 }
