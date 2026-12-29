@@ -1,6 +1,6 @@
 {
     "name": "Tanko providers",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "providers": [
         {
             "name": "mangapill",
@@ -57,21 +57,6 @@
             "need_browser": false,
             "site": "https://www.leercapitulo.co/",
             "path": "dist/leercapitulo.js",
-            "author": {
-                "name": "Alexandro Mendez",
-                "github": "Alexandro521"
-            }
-        },
-        {
-            "name": "novelcool",
-            "version": "1.1.2",
-            "languages": [
-                "es", "en","fr","pt-br","ru","it","de"
-            ],
-            "status": "experimental",
-            "need_browser": false,
-            "site": "https://novelcool.com/",
-            "path": "dist/novelcool.js",
             "author": {
                 "name": "Alexandro Mendez",
                 "github": "Alexandro521"
