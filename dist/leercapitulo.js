@@ -20,7 +20,7 @@ export default function init(libSrc) {
                 const root = $('article.lc-release', node);
                 const coverContainer = (root.find('a.lc-release-cover'));
                 const src = coverContainer.attr('href');
-                const cover = coverContainer.find('img').attr('src');
+                const cover = this.baseUrl + coverContainer.find('img').attr('src');
                 const title = root.find("div.lc-release-body a.lc-release-title").text();
                 mangaList.push({
                     src,
@@ -59,7 +59,7 @@ export default function init(libSrc) {
                 return {
                     src: e.uri,
                     title: e.name,
-                    coverImage: e.cover_uri,
+                    coverImage: this.baseUrl + e.cover_uri,
                 };
             });
             return mangaList;
@@ -70,11 +70,11 @@ export default function init(libSrc) {
             const root = $('div.container div.row.g-4 div.col-12.col-lg-9 article.lc-panel.p-3.p-md-4.mb-4 div.row.g-4');
             const title = $(' div.col-7.col-md-9 h1.h3.mb-1', root).text();
             const description = $('div.col-7.col-md-9 p.small.lc-muted.mb-2', root).text();
-            const coverImage = $('div.col-5.col-md-3 div.lc-cover-lg img', root).attr('src');
+            const coverImage = this.baseUrl + $('div.col-5.col-md-3 div.lc-cover-lg img', root).attr('src');
             return {
                 title,
                 description,
-                coverImage,
+                coverImage: coverImage,
                 src: mangaSrc
             };
         }
@@ -103,7 +103,7 @@ export default function init(libSrc) {
                 Populars.push({
                     title,
                     src,
-                    coverImage: coverImage
+                    coverImage: this.baseUrl + coverImage
                 });
             });
             return Populars;
