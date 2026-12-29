@@ -117,3 +117,35 @@ export interface Title {
   en?: string | null;
   "ja-ro"?: string | null;
 }
+
+export interface Root {
+  result: string
+  response: string
+  data: Data
+}
+
+export interface Cover {
+  id: string
+  type: string
+  attributes?: CoverAttributes
+  relationships?: CoverRelationship[]
+}
+
+export interface CoverAttributes {
+  volume: string
+  fileName: string
+  description: string
+  locale: string
+  version: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CoverRelationship {
+  id: string
+  type: string
+  related: string
+  attributes: Attributes2
+}
+
+export interface Attributes2 {}

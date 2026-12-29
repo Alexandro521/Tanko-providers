@@ -90,7 +90,7 @@ export interface MangaInfo {
   lastUploadChapterSrc?: string,
   anilistId?: string | number | null
   altTitles?: string[],
-  coverImage?: string  
+  coverImage?: string  | undefined
 }
 
 export declare class MangaProvider{
