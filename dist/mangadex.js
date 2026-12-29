@@ -22,16 +22,49 @@ export default function init(lib) {
             const res = await this.axios.get(`/manga`, {
                 params: {
                     "title": query,
+                    "includes[]": "cover_art"
                 }
             });
-            const data = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
-            return data.data.map((e) => {
+            const json = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
+            const results = await Promise.all(json.data.map(async (e) => {
+                const cover = await this.getCover(e);
                 return {
                     title: e.attributes.title.en ?? Object.values(e.attributes.title)[0],
                     description: e.attributes.description.en ?? Object.values(e.attributes.description)[0],
                     src: e.id,
+                    coverImage: cover
                 };
-            });
+            }));
+            return results;
+        }
+        async getCover(source) {
+            try {
+                let coverRelationShip = source.relationships.find((e) => e.type === 'cover_art');
+                let fname = '';
+                if (coverRelationShip && 'attributes' in coverRelationShip) {
+                    fname = coverRelationShip.attributes.fileName;
+                }
+                else if (coverRelationShip?.id) {
+                    const response = await this.axios.get(`/cover/${coverRelationShip.id}`);
+                    const json = typeof response.data === 'string' ? JSON.parse(response.data) : response.data;
+                    fname = json.data.attributes.fileName;
+                }
+                else {
+                    const response = await this.axios.get('/cover', {
+                        params: {
+                            "limit": 1,
+                            "offset": 0,
+                            "manga[]": source.id
+                        }
+                    });
+                    const json = typeof response.data === 'string' ? JSON.parse(response.data) : response.data;
+                    fname = json.data.attributes.fileName;
+                }
+                return `https://uploads.mangadex.org/covers/${source.id}/${fname}`;
+            }
+            catch (err) {
+                return undefined;
+            }
         }
         async getChapterList(mangaSrc, chapterRequestSize = 300, chapterReqLimit = 9999) {
             let chapterOffset = 0;
@@ -91,14 +124,16 @@ export default function init(lib) {
             return chapterList;
         }
         async getMangaInfo(mangaSrc) {
-            const res = await this.axios.get(`/manga/${mangaSrc}`);
+            const res = await this.axios.get(`/manga/${mangaSrc}`, { params: { "includes[]": "cover_art" } });
             const data = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
+            const cover = await this.getCover(data.data);
             return {
                 title: Object.values(data.data.attributes.title)[0] ?? 'No title',
                 src: data.data.id,
                 description: Object.values(data.data.attributes.description)[0] ?? 'No title',
                 lastUploadChapterSrc: data.data.attributes.latestUploadedChapter,
                 anilistId: data.data.attributes.links.al,
+                coverImage: cover
             };
         }
         async getChapterPages(chapterSrc) {
@@ -126,19 +161,22 @@ export default function init(lib) {
                 params: {
                     'limit': props.maxGet,
                     'offset': 0,
+                    "includes[]": "cover_art",
                     ...orderQuery
                 }
             });
             const data = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
-            const mangaList = data.data.map((e) => {
+            const mangaList = await Promise.all(data.data.map(async (e) => {
+                const cover = await this.getCover(e);
                 return {
                     title: Object.values(e.attributes.title)?.[0] ?? 'no title',
                     src: e.id,
                     anilistId: e.attributes.links.al,
                     description: Object.values(e.attributes.description)?.[0] ?? 'no description',
-                    lastUploadChapterSrc: e.attributes.latestUploadedChapter
+                    lastUploadChapterSrc: e.attributes.latestUploadedChapter,
+                    coverImage: cover
                 };
-            });
+            }));
             return mangaList;
         }
         async getPopulars() {
